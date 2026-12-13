@@ -1,3 +1,4 @@
+.libPaths(c("~/R/x86_64-pc-linux-gnu-library/4.6", .libPaths()))
 # The input should be spot from the bash script, so I can send out multiple
 # jobs to different nodes.
 # Spots to dat_subset:
@@ -11,12 +12,10 @@
 args <- commandArgs(trailingOnly = TRUE)
 spot_id <- args[1]
 output_fp <- args[2]
+full_path <- file.path(output_fp, paste0(spot_id,"_model_fits.rds"))
 
 
-# test run
-spot_id <- "21_A"
-
-library(tidyr)
+library(tidyverse)
 # devtools::install_github("mkln/spiox") maybe just pull from home
 library("spiox")
 
@@ -110,7 +109,7 @@ for (i in seq_along(fits)) {
     m = 20,
     method = "response",
     fit = "mcmc",
-    iter = 1000,
+    iter = 1500,
     print_every = 100,
     starting = list(Theta = theta_start),
     opts = list(
