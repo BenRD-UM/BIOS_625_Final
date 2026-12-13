@@ -1,4 +1,4 @@
-library(tidyverse)
+library(tidyr)
 # devtools::install_github("mkln/spiox")
 library("spiox")
 
@@ -16,7 +16,7 @@ image_counts <- aggregate(
   FUN = sum
 )
 
-print(image_counts) # here we can get an idea for the number fo cells for each patient across all of the locations imaged
+print(image_counts) # here we can get an idea for the number of cells for each patient across all of the locations imaged
 
 # we can also see the neighborhood names, all of these images are tissue microarrays
 # which came from the advanced tumor front of multiple patients wiht color-rectal cancer
@@ -82,14 +82,15 @@ non_marker_cols <- c(
 dat_11 <- dat[, -c(78:ncol(dat))] |>
   filter(patients == 11) |>
   filter(TMA_AB == "A") |>
-  select(all_of(marker_cols), `Y:Y`, `X:X`, spots) |>
+  select(-all_of(non_marker_cols), `Y:Y`, `X:X`, spots) |>
   group_split(spots, .keep = FALSE)
+
 
 # Patient 2 is our DII group
 dat_2 <- dat[, -c(78:ncol(dat))] |>
   filter(patients == 2) |>
   filter(TMA_AB == "A") |>
-  select(all_of(marker_cols), `Y:Y`, `X:X`, spots) |>
+  select(-all_of(non_marker_cols), `Y:Y`, `X:X`, spots) |>
   group_split(spots, .keep = FALSE)
 
 
@@ -107,6 +108,8 @@ coords <- test |>
   select(`X:X`, `Y:Y`) |>
   as.matrix()
 
+# move the coordinates to an origin and scale by max size
+# puts everything on a 0 to 1 scale
 coords <- sweep(
   coords,
   2,
@@ -131,28 +134,9 @@ set.seed(123)
 # test run
 q <- ncol(Y)
 
-
-fit_trial <- spiox(
-  Y = Y,
-  X = X,
-  coords = coords,
-  m = 15,
-  method = "response",
-  fit = "mcmc",
-  iter = 1000,
-  print_every = 100,
-  starting = "auto",
-  opts = NULL
-)
-
-str(fit_pilot, max.level = 2)
-
-
-# error: some value of theta outside of MCMC search limits
-# the docs indicate that using MCM updates for Theta are disabled
 Theta_start <- rbind(
   phi = rep(10, q),
-  nu = rep(0.5, q),
+  nu = rep(0.5, q), # exponential assumption, this stays fixed if we don't update nu
   alpha = rep(0.1, q)
 )
 
@@ -167,20 +151,13 @@ fit_pilot <- spiox(
   print_every = 100,
   starting = list(Theta = Theta_start),
   opts = list(
-    update_Theta = c(1L, 0L, 1L) # this is where you can specify what aspects of the nugget you want to be update able, so smoothness and the like
+    update_Theta = c(1L, 1L, 1L) # this is where you can specify what aspects of theta you want to be update able, so smoothness and the like
   )
-)
-
-names(fit_pilot)
-
-lapply(
-  fit_pilot[c("Theta", "Beta", "Sigma")],
-  dim
 )
 
 
 # Choose an outcome
-j <- 1L
+j <- 3L
 
 marker <- if (is.null(colnames(Y))) {
   paste("Outcome", j)
@@ -217,6 +194,34 @@ traceplot_one(Beta[1, j, ], "First regression coefficient")
 traceplot_one(Sigma[j, j, ], "Sigma diagonal")
 
 
+## Parameters to think about for full model
+
+# m is the vecchia neiighbor size used to construct directed acyclic graphs
+#   - 15 is the default but going larger can be better for picking up longer-scale processes
+#   - could do a sensitivity analysis between m = 15 and 20
+# what is a reasonable number of iterations for the mcmc to converge
+#   - need to run one full convergence model
+#   - probably don't need to keep all of the markers, like the nucelic markers are
+#     useful for segmentation but what do they provide in the analysis (I think nothing)
+# For the starting option I should use the better theta_start estimates than the
+# default auto
+#
+# The number of threads to use defaults to the max
+# the other opts options include update_Theta which defaults to holding smoothness
+# constant
+#
+# For Theta
+# - phi: is the spatial decay parameter. Higher means spatial correlation between proteins fades quickly
+# - nu: controls local smoothness. Larger is smoother. Nu = 0.5 is special for the matern correlation and means it is distributed exponentially
+# - alpha: The variance ascribed to the nugget. Represents variation that is not spatially correlated between distinct locations
+#           this is a good one for interpretation, near 0 indicates most of the variance is described by the spatial component.
+#           it is kind of a catch all for other variation in the model.
+#
+# one thing to note is that phi and nu can be hard to estimate at separately at the
+# same time, so it can be useful to fix nu = 0.5 which is the models defaults but
+# then you assume that there is underlying exponential spatial correlation for every marker.
+# This is not a horrible assumption and can be a good place to start.
+
 fit_response <- spiox(
   Y = Y,
   X = X,
@@ -226,6 +231,6 @@ fit_response <- spiox(
   fit = "mcmc",
   iter = 10000,
   print_every = 1000,
-  starting = "auto",
+  starting = ,
   opts = NULL
 )
