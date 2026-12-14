@@ -1,6 +1,7 @@
 # Personal ignores
 test
 data
+results
 
 # History files
 .Rhistory
