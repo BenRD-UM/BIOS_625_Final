@@ -6,7 +6,7 @@
 #SBATCH --ntasks-per-node=1
 #SBATCH --cpus-per-task=1
 #SBATCH --mem=12G
-#SBATCH --time=0:20:00
+#SBATCH --time=0:10:00
 #SBATCH --account=biostat625f26_class
 #SBATCH --partition=debug
 #SBATCH --output=/home/%u/.joblogs/%x-%j.log

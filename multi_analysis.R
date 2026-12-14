@@ -13,7 +13,11 @@ args <- commandArgs(trailingOnly = TRUE)
 spot_id <- args[1]
 output_fp <- args[2]
 full_path <- file.path(output_fp, paste0(spot_id,"_model_fits.rds"))
+target_dir <- dirname(full_path)
 
+if (!dir.exists(target_dir)) {
+  stop("Target directory does not exist: ", target_dir)
+}
 
 library(tidyverse)
 # devtools::install_github("mkln/spiox") maybe just pull from home
@@ -120,5 +124,18 @@ for (i in seq_along(fits)) {
   fits[[i]] <- fit
 }
 
-# write the r data structures for the model back to home
-saveRDS(fits, file = output_fp)
+# write to home location but in case that fails write to scratch
+fallback_path <- paste0("/scratch/biostat625f26_class_root/biostat625f26_class/benjad/",args[1])
+
+tryCatch(
+  {
+    saveRDS(fits, file = full_path)
+  },
+  error = function(e) {
+    message(
+      "Could not save to ", full_path, ": ", conditionMessage(e),
+      "\nTrying fallback: ", fallback_path
+    )
+    saveRDS(fits, file = fallback_path)
+  }
+)

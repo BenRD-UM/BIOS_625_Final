@@ -4,10 +4,15 @@ args <- commandArgs(trailingOnly = TRUE)
 spot_id <- args[1]
 output_fp <- args[2]
 full_path <- file.path(output_fp, paste0(spot_id, "_test.rds"))
+target_dir <- dirname(full_path)
+
+if (!dir.exists(target_dir)) {
+  stop("Target directory does not exist: ", target_dir)
+}
 
 # Need to test writing to output
-readRDS("~/625Final/BIOS_625/data/test.rds")
+fits <- readRDS("./data/test.rds")
 
 
 # write the r data structures for the model back to home
-saveRDS(fits, file = output_fp)
+saveRDS(fits, file = full_path)
