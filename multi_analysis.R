@@ -12,7 +12,7 @@
 args <- commandArgs(trailingOnly = TRUE)
 spot_id <- args[1]
 output_fp <- args[2]
-full_path <- file.path(output_fp, paste0(spot_id,"_model_fits.rds"))
+full_path <- file.path(output_fp, paste0(spot_id, "_model_fits.rds"))
 target_dir <- dirname(full_path)
 
 if (!dir.exists(target_dir)) {
@@ -47,10 +47,22 @@ non_marker_cols <- c(
   "size:size"
 ) # and 78:end
 
+markers_exclude <- c(
+  "HOECHST1:Cyc_1_ch_1",
+  "DRAQ5:Cyc_23_ch_4",
+  "Collagen IV - bas. memb.:Cyc_12_ch_2"
+)
+
 dat_subset <- dat[, -c(78:ncol(dat))] |>
   filter(spots == spot_id) |>
   filter(TMA_AB == "A") |>
-  select(-all_of(non_marker_cols), -spots, `Y:Y`, `X:X`)
+  select(
+    -all_of(non_marker_cols),
+    -all_of(markers_exclude),
+    -spots,
+    `Y:Y`,
+    `X:X`
+  )
 
 Y <- dat_subset |>
   select(-c(`Y:Y`, `X:X`, ))
@@ -125,7 +137,10 @@ for (i in seq_along(fits)) {
 }
 
 # write to home location but in case that fails write to scratch
-fallback_path <- paste0("/scratch/biostat625f26_class_root/biostat625f26_class/benjad/",args[1])
+fallback_path <- paste0(
+  "/scratch/biostat625f26_class_root/biostat625f26_class/benjad/",
+  args[1]
+)
 
 tryCatch(
   {
@@ -133,8 +148,12 @@ tryCatch(
   },
   error = function(e) {
     message(
-      "Could not save to ", full_path, ": ", conditionMessage(e),
-      "\nTrying fallback: ", fallback_path
+      "Could not save to ",
+      full_path,
+      ": ",
+      conditionMessage(e),
+      "\nTrying fallback: ",
+      fallback_path
     )
     saveRDS(fits, file = fallback_path)
   }
