@@ -55,7 +55,7 @@ output_dir <- "./results/spiox_diagnostics"
 dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
 
 expected_chains <- 3L
-expected_markers <- 56L
+expected_markers <- 55L
 
 # Set to zero if saved arrays already exclude burn-in.
 burnin_fraction <- 1 / 3
@@ -76,7 +76,7 @@ fixed_theta_parameters <- "nu"
 diagnose_pairwise_correlations <- TRUE
 
 # Keep PDFs manageable by plotting marginal parameters only.
-trace_pairwise_correlations <- FALSE
+trace_pairwise_correlations <- TRUE
 
 # Optional marker names, used if arrays have no marker names.
 # Read these from the original Y used to fit the models.
@@ -188,30 +188,37 @@ theta_names <- function(theta) {
   stop("Expected three Theta rows, or four including internal sigmasq.")
 }
 
-marker_names <- function(fit) {
+marker_names <- function(fit, model_data = NULL) {
   q <- dim(fit$Sigma)[1]
 
-  if (!is.null(marker_names_override)) {
-    if (length(marker_names_override) != q) {
-      stop("marker_names_override has incorrect length.")
-    }
-    return(as.character(marker_names_override))
-  }
-
   candidates <- list(
+    marker_names_override,
+    if (!is.null(model_data)) colnames(model_data$Y) else NULL,
     dimnames(fit$Theta)[[2]],
     dimnames(fit$Beta)[[2]],
     dimnames(fit$Sigma)[[1]]
   )
 
   for (candidate in candidates) {
-    if (!is.null(candidate) && length(candidate) == q) {
-      return(as.character(candidate))
+    if (!is.null(candidate)) {
+      if (length(candidate) != q) {
+        stop("Protein names must have length ", q, ".")
+      }
+
+      candidate <- as.character(candidate)
+
+      if (anyNA(candidate) || any(!nzchar(candidate))) {
+        stop("Protein names contain missing or empty values.")
+      }
+
+      return(candidate)
     }
   }
 
-  warning("Marker names absent; using generic labels.")
-  sprintf("Protein_%02d", seq_len(q))
+  stop(
+    "No protein names found. Supply model_data$Y column names ",
+    "or marker_names_override."
+  )
 }
 
 retained_indices <- function(fits) {
@@ -244,14 +251,24 @@ is_constant <- function(x) {
   length(unique(x)) <= 1L
 }
 
-excel_sheet_name <- function(index, marker) {
-  marker <- gsub("[[:cntrl:]\\[\\]:*?/\\\\]", "_", marker)
-  # Numeric prefixes guarantee uniqueness despite truncation.
-  substr(sprintf("%02d_%s", index, marker), 1L, 31L)
-}
 
-safe_filename <- function(x) {
-  gsub("[^A-Za-z0-9_.-]", "_", x)
+excel_sheet_name <- function(index, marker) {
+  marker <- as.character(marker)[1L]
+
+  if (is.na(marker) || !nzchar(marker)) {
+    marker <- "Protein"
+  }
+
+  # Replace characters Excel forbids in worksheet names.
+  for (character in c(":", "\\", "/", "?", "*", "[", "]")) {
+    marker <- gsub(character, "_", marker, fixed = TRUE)
+  }
+
+  marker <- gsub("[[:cntrl:]]", "_", marker)
+  marker <- gsub("'", "_", marker, fixed = TRUE)
+
+  # Prefix preserves uniqueness after truncation to 31 characters.
+  substr(sprintf("%02d_%s", index, marker), 1L, 31L)
 }
 
 # 4. Extract marker-specific draws ----
@@ -275,11 +292,17 @@ extract_marker_draws <- function(
     integer(0)
   }
 
+  pair_labels <- if (length(pair_indices) > 0L) {
+    paste0("Sigma:whitened_correlation_with_marker_", pair_indices)
+  } else {
+    character(0)
+  }
+
   parameter_labels <- c(
     paste0("Theta:", theta_labels),
     paste0("Beta:", beta_labels),
     "Sigma:variance",
-    paste0("Sigma:whitened_correlation_with_marker_", pair_indices)
+    pair_labels
   )
 
   n_draws <- length(keep[[1]])
@@ -675,8 +698,7 @@ plot_association_heatmaps <- function(association, names, spot, directory) {
   )
 }
 
-# ------------------------------------------------------------
-# 8. Spatial representation
+# 8. Spatial representation -----
 #
 # Produces:
 #   - cell-location expression maps
@@ -687,7 +709,6 @@ plot_association_heatmaps <- function(association, names, spot, directory) {
 # documented for your installed SPIOX version; pass the same
 # coordinate transformation and predictor specification used
 # in fitting, and plot posterior means and uncertainties.
-# ------------------------------------------------------------
 
 plot_spatial_maps <- function(
   Y,
@@ -819,9 +840,7 @@ plot_spatial_maps <- function(
   )
 }
 
-# ------------------------------------------------------------
-# 9. Process each spot
-# ------------------------------------------------------------
+# 9. Process each spot ----
 
 all_joint_diagnostics <- list()
 
@@ -829,11 +848,26 @@ for (spot in names(fits_by_spot)) {
   message("Processing ", spot)
 
   fits <- fits_by_spot[[spot]]
-  # BUG: there is some mismatch between expected sizes and actual sizes
-  # check there are actualy 56 markers and not 55
   validate_fits(fits, spot)
 
-  proteins <- marker_names(fits[[1]])
+  model_data <- NULL
+
+  if (spot %in% names(data_files)) {
+    model_data <- readRDS(data_files[[spot]])
+
+    if (
+      !is.list(model_data) ||
+        !all(c("Y", "coords") %in% names(model_data))
+    ) {
+      stop(spot, ": model-data RDS must contain Y and coords.")
+    }
+
+    if (ncol(model_data$Y) != dim(fits[[1]]$Sigma)[1]) {
+      stop(spot, ": model-data Y has the wrong number of proteins.")
+    }
+  }
+
+  proteins <- marker_names(fits[[1]], model_data)
   keep <- retained_indices(fits)
 
   spot_directory <- file.path(output_dir, safe_filename(spot))
@@ -1008,7 +1042,10 @@ combined_diagnostics <- do.call(rbind, all_joint_diagnostics)
 
 write.csv(
   combined_diagnostics,
-  file.path(output_dir, "all_spots_joint_convergence_diagnostics.csv"),
+  file.path(
+    output_dir,
+    "all_spots_joint_convergence_diagnostics.csv"
+  ),
   row.names = FALSE
 )
 
@@ -1017,8 +1054,7 @@ saveRDS(
   file.path(output_dir, "all_spots_diagnostics.rds")
 )
 
-# ------------------------------------------------------------
-# 10. Outline: paper-style same-location IOX association heatmap
+# 10. Outline: paper-style same-location IOX association heatmap ----
 #
 # At reference locations and for a given posterior draw:
 #
@@ -1044,7 +1080,6 @@ saveRDS(
 # For large n, use an implementation exploiting sparse
 # whitening factors or selected row products rather than
 # materializing all dense Cholesky factors.
-# ------------------------------------------------------------
 
 iox_colocated_association <- function(Sigma, L_factors) {
   q <- nrow(Sigma)

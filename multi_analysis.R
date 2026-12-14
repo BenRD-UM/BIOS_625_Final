@@ -96,7 +96,10 @@ X <- matrix(
 )
 
 # X is just a vector of 1's so we don't really need it
-saveRDS(list(Y, coords), paste0("./data/", spot_id, "_model_inputs.rds"))
+saveRDS(
+  list("Y" = Y, "coords" = coords),
+  paste0("./data/", spot_id, "_model_inputs.rds")
+)
 
 # define seeds and different starting thetas
 # just for loop the chains because they don't take that long and parallelizing would
