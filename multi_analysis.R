@@ -24,7 +24,7 @@ library(tidyverse)
 library("spiox")
 
 dat <- read_csv(
-  file = "./data/CRC_clusters_neighborhoods_markers.csv", # need to also be able to read in the data
+  file = "./data/CRC_clusters_neighborhoods_markers.csv",
   col_select = -1
 )
 
@@ -68,8 +68,6 @@ Y <- dat_subset |>
   select(-c(`Y:Y`, `X:X`, ))
 Y <- log1p(Y) |> as.matrix()
 
-# may need to consider the coords a little more but I think the prerprocessing should
-# mean that I can just use them as is
 coords <- dat_subset |>
   select(`X:X`, `Y:Y`) |>
   as.matrix()
