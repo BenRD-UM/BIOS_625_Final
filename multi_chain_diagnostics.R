@@ -247,6 +247,10 @@ safe_number <- function(expr) {
   )
 }
 
+safe_filename <- function(x) {
+  gsub("[^A-Za-z0-9_.-]", "_", x)
+}
+
 is_constant <- function(x) {
   length(unique(x)) <= 1L
 }
