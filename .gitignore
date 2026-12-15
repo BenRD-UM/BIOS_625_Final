@@ -2,6 +2,7 @@
 test
 data
 results
+*processed.ome.tiff
 
 # History files
 .Rhistory

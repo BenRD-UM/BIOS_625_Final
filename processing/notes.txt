@@ -1,0 +1,5 @@
+Star_Dist was fit using HOECHST
+InstanSeg was fit using HOECHST, CD45, Pancytokeratin, and EPCAM (1, 16, 32, and 37
+
+The images shown are using channels 1, 2, 5, 7, 8, 10, 17, 30, 33, 34
+I will add what these correspond too later. Doesn't really matter as we did not extract any data from these segmentations.
