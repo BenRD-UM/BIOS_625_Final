@@ -1,7 +1,6 @@
 # Personal ignores
 test
 data
-results
 *processed.ome.tiff
 
 # History files
