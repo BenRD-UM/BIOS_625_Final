@@ -43,29 +43,35 @@ Both results seemed particularly sparse and insufficient to use for the purposes
 
 ## Producing heatmaps and spatial expressions
 
-Our new goal became to produce similar image and heatmap data that Peruzzi had originally produced but expanded to more spots and protein markers to see if we could draw any conclusions on protein marker coexpression and covariance similar to the paper conclusions on cellular neighborhoods in the tumor invasive front of colorectal cancer patients. The author's used archived tumor microarrays of the tumor invasive front of colorectal cancer patients classified into two immune response groups. These patients either showed a Chron's like reaction or a diffuse inflammatory infiltration... 
+Our new goal became to produce similar image and heatmap data that Peruzzi had originally produced but expanded to more spots and protein markers to see if we could draw any conclusions on protein marker coexpression and covariance similar to the paper conclusions on cellular neighborhoods in the tumor invasive front of colorectal cancer patients. The authors used archived tumor microarrays of the tumor invasive front of colorectal cancer patients and classified them into two immune response groups; namely, they either showed a Chron's like reaction (CLR) or diffuse inflammatory infiltration (DII). We will show our heatmaps and spatial expressions for one patient from each of these groups since the spatial structures that distinguish between these two response groups are known to be correlated with survival rate [@schurch2020paper].
 
-*** This is the main section I still need to complete with description comparing the different types of patients, what we expect to see based on the previous cancer paper, and images of the heatmaps and spatial expressions. ***
+Here, we present a heatmap for a CLR patient (patient 21) and a heatmap for a DII patient (patient 3).
+
+```{r, echo=FALSE, fig.show="hold", out.width="50%", fig.align="default"}
+knitr::include_graphics(c("./heatmaps/spot_21_A/Sigma_correlation_heatmap.png", "./heatmaps/spot_3_A/Sigma_correlation_heatmap.png"))
+```
+
+Note that we have abbreviated the protein marker names for clarity, though we do not anticipate these are readable given the large number of protein markers. However, it is important to note that the protein markers appear in different orders in our heatmaps because we have used the "pheatmap" function in order to cluster protein markers together via their covariance. Further heatmaps, including with tree structures illustrating the clustering of different proteins, can be found in "results/spiox_diagnostics/spot_#_A" folders. Importantly though, these heatmaps reveal interesting ways that the many various proteins are correlated with one another, and we may compare the groups of proteins that are highly correlated with one another between the two different reaction types. 
+
+In addition to creating heatmaps that illustrate the spatial correlation between our various protein markers, we also created images illustrating how each protein marker is distributed for each patient for the purposes of qualitative comparison. Here are comparisons of our two patients 21 and 3 (notably of different reaction types) for a specific protein marker. 
+
+
+```{r, echo=FALSE, fig.show="hold", out.width="50%", fig.align="default"}
+knitr::include_graphics(c("./spatial_expressions/spot_21_A_CD20.png", "./spatial_expressions/spot_3_A_CD20.png"))
+```
+
+Note that these are binned expressions, i.e. we are taking the mean over the box and coloring it by the mean (and leaving boxes wihtout the given protein as whitespace). Similar spatial expressions for each of the 55 proteins in the 4 different spots analyzed can be found in "results/spiox_diagnostics/spot_#_A/spatial_binned_grid_expression.pdf". As alluded to previously, the creation of these graphs were inspired by similar graphs of intensity found in Peruzzi's paper and are intended to be used for qualitative comparison. 
 
 
 # Conclusions
 
 ## Limitations of our methods
 
-We have yet to discuss much of what is going on in the actual calculation of the IOX models in Peruzzi's method, but understanding the fundamental concepts of a Gaussian process (GP) and the corresponding GP-IOX that Peruzzi defines was important for understanding how to use the "spiox" function. To fit the model that Peruzzi provides, he is using Markov Chain Monte Carlo (MCMC) methods to perform parameter estimation. Importantly for our computations, we needed to provide initial parameter values for variables $\phi_j$, $\nu_j$, and $\tau_j^2$, and the quality of our model improved as these parameters converged for different Markov chains.
+We have yet to discuss much of what is going on in the actual calculation of the IOX models in Peruzzi's method, but understanding the fundamental concepts of a Gaussian process (GP) and the corresponding GP-IOX that Peruzzi defines was important for understanding how to use the "spiox" function. To fit the model that Peruzzi provides, he is using Markov Chain Monte Carlo (MCMC) methods to perform parameter estimation. Importantly for our computations, we needed to provide initial parameter values for variables $\phi_j$, $\nu_j$, and $\tau_j^2$, and the quality of our model improved as these parameters converged for different Markov chains.The files labelled "all_protein_traceplots.pdf" in the "results/spiox_diagnostics/spot_#_A" folders show how the parameters change over the iterations for three different Markov chains. Each page of the pdf is showing the parameters for one protein in the given spot. However, we ultimately had a number of protein markers among our 4 spots that did not have ideal convergence when run with 1,000 iterations, and given more time, we may have improved this in a number of ways.
 
-*** Should I insert an image of the convergence here? I'm not sure it is helpful. 
-Comment BD: we appear to be near the five page limit already, so I would just refer him to our diagnostics*** 
+In order to make our computations doable in a more reasonable time, we told the model that it could fix the parameter $\nu$ at its default value of 0.5. This is considered a "smoothness parameter", and given the cell data can be noisy, this likely was a quite limiting choice. Mathematically speaking, we were replacing the more general choice of a Matérn kernel in the paper for an exponential kernel, which again limits the flexibility of the model. For spot 21A however, we did run a model with varying $\nu_j$ and with 5000 iterations on 18 protein markers, and this did appear to provide noticeably better convergence. Ideally, being able to run our analysis with a varying $\nu$ parameter, more iterations for the Markov chains, and run for all 55 protein marks on each of the 4 spots, we would likely have observed better convergence overall.
 
-However, we ultimately had a number of protein markers among our 4 spots that did not have ideal convergence when run with 1,000 iterations, and given more time, we may have improved this in a number of ways.
-
-The initial model fits were all 1000 iterations on 55 protein markers. Had time to do a longer 5000 iteration fit while varying $\nu$ on a subset of 18 markers, which looked to be better for overall convergence. Would do this with all of them if we had time... To be able to compare the groups in even a qualitative way we have to talk about the mediocrely converged models.
-
-*** Ben, feel free to remark here on the "fitting the spatial model with cellular neighborhoods" idea, I didn't feel like I understood well enough to explain it well. 
-Comment BD: that was just a note on comparing to the CRC papers covariate that they had in the data which was their own annotation of the cellular neighborhoods, more of a future directions note*** 
-
-
-In order to make our computations doable in a more reasonable time, we told the model that it could fix the parameter $\nu$ at its default value of 0.5. This is considered a "smoothness parameter", and given the cell data can be noisy, this likely was a quite limiting choice. Mathematically speaking, we were replacing the more general choice of a Matérn kernel in the paper for an exponential kernal, which again limits the flexibility of the model. For spot 21A however, we did run a model with varying $\nu_j$, and the results did seem to improve. Running an expanded analysis with this parameter varying likely would have improved our results. With more time, it would be ideal to run this expanded choice of $\nu$ values for our other spots.
+Additionally, another future direction to improve these results may have been to include more subject-specific knowledge to improve our model fit. Beyond obtaining further annotations tailored to our goals from an expert as we alluded to in an earlier section, we also could have considered using annotations for cellular neighborhoods that Schürch et al. used for cellular neighborhoods [@schurch2020paper]. This likely would have been doable if this had been our initial goal at the outset of the project.
 
 
 ## What we learned

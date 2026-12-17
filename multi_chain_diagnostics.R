@@ -634,7 +634,7 @@ posterior_association <- function(fits, keep) {
   )
 }
 
-plot_association_heatmaps <- function(association, names, spot, directory) {
+plot_association_heatmaps <- function(association, names, spot, directory, show_tree = TRUE) {
   for (object in names(association)) {
     dimnames(association[[object]]) <- list(names, names)
   }
@@ -648,12 +648,15 @@ plot_association_heatmaps <- function(association, names, spot, directory) {
     border_color = NA,
     clustering_distance_rows = as.dist(1 - association$correlation),
     clustering_distance_cols = as.dist(1 - association$correlation),
+    fontsize = 20,
     fontsize_row = 5,
     fontsize_col = 5,
-    main = paste(spot, "posterior mean whitened-input correlation"),
-    filename = file.path(directory, "Sigma_correlation_heatmap.pdf"),
+    main = paste0(spot, ": posterior mean whitened-input correlation"),
+    filename = file.path(directory, "Sigma_correlation_heatmap.png"),
     width = 15,
-    height = 15
+    height = 15,
+    treeheight_row = ifelse(show_tree, 50, 0),
+    treeheight_col = ifelse(show_tree, 50, 0)
   )
 
   covariance_limit <- max(abs(association$covariance))
@@ -667,12 +670,15 @@ plot_association_heatmaps <- function(association, names, spot, directory) {
       length.out = 101
     ),
     border_color = NA,
+    fontsize = 20,
     fontsize_row = 5,
     fontsize_col = 5,
-    main = paste(spot, "posterior mean whitened-input covariance"),
+    main = paste0(spot, ": posterior mean whitened-input covariance"),
     filename = file.path(directory, "Sigma_covariance_heatmap.pdf"),
     width = 15,
-    height = 15
+    height = 15,
+    treeheight_row = ifelse(show_tree, 50, 0),
+    treeheight_col = ifelse(show_tree, 50, 0)
   )
 
   write.csv(
