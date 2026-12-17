@@ -22,7 +22,7 @@ Our primary goal for this project was to use big data methods learned from this 
 
 The primary aim of this project was to understand and utilize the methods of a recent paper [@peruzzi2026paper] to study the spatial distribution of protein markers in cancer-related images. This paper creates a method called inside-out cross-covariance (IOX) for studying spatial data, and in the paper itself, this method is applied to previously studied imaging data on colorectal carcinoma [@schurch2020paper; @schurch2020data]. In particular, we decided that IOX allow us to analyze both the spatial dependence of a fixed protein marker as well as the spatial dependence that may exist between protein markers, and we felt that producing similar images measuring the intensity of the markers and the covariance between the markers would yield a satisfying result for our project. Additionally, the original application of IOX in the paper was limited to "a single tissue image (spot 55A) from patient 28, and consider[ing] the 18 most common protein markers in this tissue" [@peruzzi2026paper]. 
 
-Our goal was to see if we could expand this analysis; our initial desire was to see how these methods translated to images related to hepatocellular carcinoma (HCC) [@ruf2023paper; @ruf2023data]. However, as discussed in more detail below, we were ultimately unable to do so due to technical issues that were beyond the scope of the project. As a result, we instead expanded the number of protein markers and the number of spots being analyzed from the original dataset [@schurch2020data]. We utilized the code for IOX given with the Peruzzi paper (https://github.com/mkln/spiox) and focused on trying to create a data pipeline in order to analyze more images in a similar manner. The results and difficulties in doing so will be discussed in more detail below. 
+Our goal was to see if we could expand this analysis; our initial desire was to see how these methods translated to images related to hepatocellular carcinoma (HCC) [@ruf2023paper; @ruf2023data]. However, as discussed in more detail below, we were ultimately unable to do so due to computaional limitations and technical issues that were beyond the scope of the project. As a result, we instead expanded the number of protein markers and the number of spots being analyzed from the original dataset [@schurch2020data]. We utilized the r package, spiox, given with the Peruzzi paper (https://github.com/mkln/spiox) and focused on trying to create a data pipeline in order to analyze more images in a similar manner. The results and difficulties in doing so will be discussed in more detail below. 
 
 
 
@@ -33,17 +33,17 @@ Retrieving these large cancer imaging datasets, whose total sizes were 875.28GB 
 
 ## Cell segmentation and related difficulties
 
-We initially retrieved data from the HCC dataset [@ruf2023data] and processed it into a pyramidal multi-channel tiff that could be used to analyze the protein markers; this is because our initial goal was to compare an analysis using IOX on a different cancer-related dataset to the one Peruzzi initially used. However, we hit a roadblock in doing so because the "spiox" function we wished to use required that our data being annotated using cell segmentation. We attempted to use two generalist models for cell segmentation, namely "InstanSeg" and "StarDist". The results were as follows, where the cell segmentation appears in red.
+We initially retrieved data from the HCC dataset [@ruf2023data] and processed it into a pyramidal multi-channel tiff that could be used to analyze the protein markers; this is because our initial goal was to compare an analysis using IOX on a different cancer-related dataset to the one Peruzzi initially used. However, we hit a roadblock in doing so because the any spatial modelling technique would require cell-level intensity data of the markers of interest. We attempted to use two generalist models for cell segmentation, namely "InstanSeg" and "StarDist". The results were as follows, where the cell segmentation appears in red.
 
 ```{r, echo=FALSE, fig.show="hold", out.width="50%", fig.align="default"}
 knitr::include_graphics(c("../processing/InstanSeg_segmentation.png", "../processing/star_dist_segmentation.png"))
 ```
 
-Both results seemed particularly sparse and insufficient to use for the purposes of our annotations in the "spiox" model. Additionally, the computation time to do segment all of the data we wished to analyze would have possibly outscaled the hours we had available. One fundamental difference between this dataset and the dataset used by Peruzzi is that Peruzzi's dataset focused on the tumor or tumor invasive front. However, for us to do this, we would have needed to have a pathologist note sections of each image that had similar tissue structure. This ultimately requires expert knowledge on how the different markers highlight different cell structures to get good segmentation. Other datasets use a nuclear stain like DAPI or HOECHST and then other cellular membrane markers in combination to mask different cell types. However, this is all well beyond the scope of this project, and as a result, we pivoted to using the same dataset [@ruf2023data] as Peruzzi.
+Both results seemed particularly sparse and insufficient to use for the purposes of our annotations in the "spiox" model. Additionally, the computation time to do segment all of the data we wished to analyze would have out-scaled the hours and storage we had available on the cluster. One fundamental difference between this dataset and the dataset used by Peruzzi is that Peruzzi's dataset focused on the tumor or tumor invasive front. However, for us to do this, we would have needed to have a pathologist note sections of each image that had similar tissue structure and then process the images on cropped subsections of these marked locations. Proper cell-level marker intensity data ultimately requires expert knowledge on how the different markers highlight different cell structures to get good segmentation. Other datasets use a nuclear stain like DAPI or HOECHST and then other cellular membrane markers in combination to mask different cell types. This is how we attempted to fit the generalist segmentation masks, however immune cells in particular can also be incredibly difficult to segment alongside larger tissue structures like hepatocytes. We came to the conclusion that segmentation and processing our own dataset was well beyond the scope of this project, and as a result, we pivoted to our backup plan of using the same dataset [@ruf2023data] as Peruzzi.
 
 ## Producing heatmaps and spatial expressions
 
-Our new goal became to produce similar image and heatmap data that Peruzzi had originally produced but expanded to more spots and protein markers. 
+Our new goal became to produce similar image and heatmap data that Peruzzi had originally produced but expanded to more spots and protein markers to see if we could draw any conclusions on protein marker coexpression and covariance similar to the paper conclusions on cellular neighborhoods in the tumor invasive front of colorectal cancer patients. The author's used archived tumor microarrays of the tumor invasive front of colorectal cancer patients classified into two immune response groups. These patients either showed a Chron's like reaction or a diffuse inflammatory infiltration... 
 
 *** This is the main section I still need to complete with description comparing the different types of patients, what we expect to see based on the previous cancer paper, and images of the heatmaps and spatial expressions. ***
 
@@ -54,11 +54,15 @@ Our new goal became to produce similar image and heatmap data that Peruzzi had o
 
 We have yet to discuss much of what is going on in the actual calculation of the IOX models in Peruzzi's method, but understanding the fundamental concepts of a Gaussian process (GP) and the corresponding GP-IOX that Peruzzi defines was important for understanding how to use the "spiox" function. To fit the model that Peruzzi provides, he is using Markov Chain Monte Carlo (MCMC) methods to perform parameter estimation. Importantly for our computations, we needed to provide initial parameter values for variables $\phi_j$, $\nu_j$, and $\tau_j^2$, and the quality of our model improved as these parameters converged for different Markov chains.
 
-*** Should I insert an image of the convergence here? I'm not sure it is helpful. *** 
+*** Should I insert an image of the convergence here? I'm not sure it is helpful. 
+Comment BD: we appear to be near the five page limit already, so I would just refer him to our diagnostics*** 
 
-However, we ultimately had a number of protein markers among our 4 spots that did not have ideal convergence when run with 5,000 iterations, and given more time, we may have improved this in a number of ways.
+However, we ultimately had a number of protein markers among our 4 spots that did not have ideal convergence when run with 1,000 iterations, and given more time, we may have improved this in a number of ways.
 
-*** Ben, feel free to remark here on the "fitting the spatial model with cellular neighborhoods" idea, I didn't feel like I understood well enough to explain it well. *** 
+The initial model fits were all 1000 iterations on 55 protein markers. Had time to do a longer 5000 iteration fit while varying $\nu$ on a subset of 18 markers, which looked to be better for overall convergence. Would do this with all of them if we had time... To be able to compare the groups in even a qualitative way we have to talk about the mediocrely converged models.
+
+*** Ben, feel free to remark here on the "fitting the spatial model with cellular neighborhoods" idea, I didn't feel like I understood well enough to explain it well. 
+Comment BD: that was just a note on comparing to the CRC papers covariate that they had in the data which was their own annotation of the cellular neighborhoods, more of a future directions note*** 
 
 
 In order to make our computations doable in a more reasonable time, we told the model that it could fix the parameter $\nu$ at its default value of 0.5. This is considered a "smoothness parameter", and given the cell data can be noisy, this likely was a quite limiting choice. Mathematically speaking, we were replacing the more general choice of a Matérn kernel in the paper for an exponential kernal, which again limits the flexibility of the model. For spot 21A however, we did run a model with varying $\nu_j$, and the results did seem to improve. Running an expanded analysis with this parameter varying likely would have improved our results. With more time, it would be ideal to run this expanded choice of $\nu$ values for our other spots.
@@ -75,10 +79,10 @@ Unsurprisingly, one of our main takeaways from this project is how difficult ima
 
 The primary use of AI was in creating the file "multi_chain_diagnostics.R". This file was originally generated by GPT-6.1-Sol and was used to generate plots helping us analyze the convergence (or lack thereof) of our model parameters as the number of iterations increased in our simulations using MCMC. Additionally, AI assisted us in other minor ways such as in debugging errors when trying to create our data pipeline from the Cancer Imaging Archive. 
 
-<!-- Feel free to include more specifics here of course if you want Ben. -->
-
 ## Individual contributions
 
 Zack contributed to the initial brainstorming of project, exploring alternative questions and datasets, delving into ways to creating our data pipeline based on tutorials from the Cancer Imaging Archive, helping shape the scope of the project and its proposal, and taking lead on the initial write-up of the final submission. Due to a family emergency, he was unavailable for much of the actual computational work. 
+
+Ben contributed by figuring out the TCIA cli issue for actually receiving image data on the cluster, working out the image processing and segmentation pipeline up to the point of transitioning to pre-processed cell level CRC data, the main spiox model running, reviewing and editing the diagnostics scripts, and editorial input on the final report.
 
 # References
