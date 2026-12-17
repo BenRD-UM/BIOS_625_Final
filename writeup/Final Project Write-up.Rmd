@@ -41,18 +41,32 @@ knitr::include_graphics(c("../processing/InstanSeg_segmentation.png", "../proces
 
 Both results seemed particularly sparse and insufficient to use for the purposes of our annotations in the "spiox" model. Additionally, the computation time to do segment all of the data we wished to analyze would have possibly outscaled the hours we had available. One fundamental difference between this dataset and the dataset used by Peruzzi is that Peruzzi's dataset focused on the tumor or tumor invasive front. However, for us to do this, we would have needed to have a pathologist note sections of each image that had similar tissue structure. This ultimately requires expert knowledge on how the different markers highlight different cell structures to get good segmentation. Other datasets use a nuclear stain like DAPI or HOECHST and then other cellular membrane markers in combination to mask different cell types. However, this is all well beyond the scope of this project, and as a result, we pivoted to using the same dataset [@ruf2023data] as Peruzzi.
 
-## Producing heatmaps and diagnosing convergence
+## Producing heatmaps and spatial expressions
 
 Our new goal became to produce similar image and heatmap data that Peruzzi had originally produced but expanded to more spots and protein markers. 
+
+*** This is the main section I still need to complete with description comparing the different types of patients, what we expect to see based on the previous cancer paper, and images of the heatmaps and spatial expressions. ***
 
 
 # Conclusions
 
 ## Limitations of our methods
 
+We have yet to discuss much of what is going on in the actual calculation of the IOX models in Peruzzi's method, but understanding the fundamental concepts of a Gaussian process (GP) and the corresponding GP-IOX that Peruzzi defines was important for understanding how to use the "spiox" function. To fit the model that Peruzzi provides, he is using Markov Chain Monte Carlo (MCMC) methods to perform parameter estimation. Importantly for our computations, we needed to provide initial parameter values for variables $\phi_j$, $\nu_j$, and $\tau_j^2$, and the quality of our model improved as these parameters converged for different Markov chains.
+
+*** Should I insert an image of the convergence here? I'm not sure it is helpful. *** 
+
+However, we ultimately had a number of protein markers among our 4 spots that did not have ideal convergence when run with 5,000 iterations, and given more time, we may have improved this in a number of ways.
+
+*** Ben, feel free to remark here on the "fitting the spatial model with cellular neighborhoods" idea, I didn't feel like I understood well enough to explain it well. *** 
+
+
+In order to make our computations doable in a more reasonable time, we told the model that it could fix the parameter $\nu$ at its default value of 0.5. This is considered a "smoothness parameter", and given the cell data can be noisy, this likely was a quite limiting choice. Mathematically speaking, we were replacing the more general choice of a Matérn kernel in the paper for an exponential kernal, which again limits the flexibility of the model. For spot 21A however, we did run a model with varying $\nu_j$, and the results did seem to improve. Running an expanded analysis with this parameter varying likely would have improved our results. With more time, it would be ideal to run this expanded choice of $\nu$ values for our other spots.
+
 
 ## What we learned
 
+Unsurprisingly, one of our main takeaways from this project is how difficult image data can be to deal with, from a statistical and a computational perspective. Simply obtaining the data from TCIA took substantial work, and analyzing a single image took hours at a time to produce our basic heatmaps and spatial expressions. Additionally, we learned a fair amount concerning spatial modelling, such as what a Gaussian process is and what a Matérn kernel is. We also felt that the process of using code and data that researchers have created for their papers was instructive, especially as both of us are interested in further pursuing research related to cancer or spatial methods. 
 
 
 # Disclosures
